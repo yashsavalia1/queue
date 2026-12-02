@@ -2,23 +2,27 @@ import Carbon
 import Cocoa
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
     private var web: WKWebView!
     private var statusItem: NSStatusItem!
     private var hotKey: EventHotKeyRef?
-    private let store: URL = {
+    private var wasPinnedBeforeFullScreen = false
+    private let storeDirectory: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Queue", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("tasks.json")
+        return dir
     }()
+    private var tasksFile: URL { storeDirectory.appendingPathComponent("tasks.json") }
+    private var settingsFile: URL { storeDirectory.appendingPathComponent("settings.json") }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = WKWebViewConfiguration()
         config.userContentController.addUserScript(WKUserScript(
-            source: "window.__TASKS = \(loadTasks());", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        config.userContentController.add(self, name: "save")
+            source: "window.__TASKS = \(loadJSON(tasksFile, fallback: "[]")); window.__SETTINGS = \(loadJSON(settingsFile, fallback: "{}"));",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        for handler in ["save", "settings", "chrome"] { config.userContentController.add(self, name: handler) }
 
         web = WKWebView(frame: .zero, configuration: config)
         web.setValue(false, forKey: "drawsBackground")
@@ -30,14 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                           backing: .buffered, defer: false)
         window.title = "Queue"
         window.titlebarAppearsTransparent = true
-        // Matches the page's --bg so the titlebar blends into the content.
-        window.backgroundColor = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                ? NSColor(srgbRed: 0x11 / 255.0, green: 0x11 / 255.0, blue: 0x13 / 255.0, alpha: 1)
-                : NSColor(srgbRed: 0xfb / 255.0, green: 0xfb / 255.0, blue: 0xfc / 255.0, alpha: 1)
-        }
         window.minSize = NSSize(width: 340, height: 300)
         window.contentView = web
+        window.delegate = self
         window.isReleasedWhenClosed = false
         setPinned(true)
         window.makeKeyAndOrderFront(nil)
@@ -60,6 +59,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         web.evaluateJavaScript("document.getElementById('new').focus()")
     }
 
+    @objc func openSettings() {
+        if !(window.isVisible && NSApp.isActive) { toggleWindow() }
+        web.evaluateJavaScript("openSettings()")
+    }
+
     // Carbon hot keys work system-wide without asking for Accessibility access.
     private func registerHotKey() {
         var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -80,34 +84,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     // Pinned = floats above other apps on every Space, docked to the top-right corner.
     private func setPinned(_ isPinned: Bool) {
         window.level = isPinned ? .floating : .normal
-        window.collectionBehavior = isPinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        window.collectionBehavior = isPinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : [.fullScreenPrimary]
         guard isPinned, let screen = NSScreen.main?.visibleFrame else { return }
         let margin: CGFloat = 12
         window.setFrameTopLeftPoint(NSPoint(x: screen.maxX - window.frame.width - margin, y: screen.maxY - margin))
     }
 
     @objc func togglePinned(_ sender: NSMenuItem) {
+        guard !window.styleMask.contains(.fullScreen) else { return }
         let isPinned = window.level != .floating
         setPinned(isPinned)
         sender.state = isPinned ? .on : .off
     }
 
+    // A pinned window can't be a full-screen Space of its own, so it unpins first and re-pins on the way out.
+    @objc func toggleQueueFullScreen() {
+        if !window.styleMask.contains(.fullScreen) {
+            wasPinnedBeforeFullScreen = window.level == .floating
+            setPinned(false)
+        }
+        window.toggleFullScreen(nil)
+    }
+
+    // The green button on a pinned window would only zoom it; make it go properly full screen.
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
+        toggleQueueFullScreen()
+        return false
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        if wasPinnedBeforeFullScreen { setPinned(true) }
+    }
+
     // An unreadable file is set aside instead of being overwritten by the next save.
-    private func loadTasks() -> String {
-        guard let data = try? Data(contentsOf: store) else { return "[]" }
-        if (try? JSONSerialization.jsonObject(with: data)) is [Any] {
+    private func loadJSON(_ file: URL, fallback: String) -> String {
+        guard let data = try? Data(contentsOf: file) else { return fallback }
+        if (try? JSONSerialization.jsonObject(with: data)) != nil {
             return String(decoding: data, as: UTF8.self)
         }
-        let backup = store.deletingLastPathComponent()
-            .appendingPathComponent("tasks.corrupt-\(Int(Date().timeIntervalSince1970)).json")
-        try? FileManager.default.moveItem(at: store, to: backup)
-        return "[]"
+        let backup = storeDirectory.appendingPathComponent(
+            "\(file.deletingPathExtension().lastPathComponent).corrupt-\(Int(Date().timeIntervalSince1970)).json")
+        try? FileManager.default.moveItem(at: file, to: backup)
+        return fallback
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let json = message.body as? String else { return }
-        do { try Data(json.utf8).write(to: store, options: .atomic) }
-        catch { NSLog("Queue: save failed: \(error)") }
+        switch message.name {
+        case "save": write(message.body, to: tasksFile)
+        case "settings": write(message.body, to: settingsFile)
+        case "chrome": paintWindowChrome(message.body as? [String: Any] ?? [:])
+        default: break
+        }
+    }
+
+    private func write(_ body: Any, to file: URL) {
+        guard let json = body as? String else { return }
+        do { try Data(json.utf8).write(to: file, options: .atomic) }
+        catch { NSLog("Queue: save failed for \(file.lastPathComponent): \(error)") }
+    }
+
+    // Titlebar matches the theme's page color; traffic lights follow its light/dark.
+    private func paintWindowChrome(_ chrome: [String: Any]) {
+        let channels = (chrome["background"] as? String ?? "")
+            .components(separatedBy: CharacterSet(charactersIn: "0123456789.").inverted)
+            .compactMap(Double.init)
+        if channels.count >= 3 {
+            window.backgroundColor = NSColor(srgbRed: channels[0] / 255, green: channels[1] / 255,
+                                             blue: channels[2] / 255, alpha: 1)
+        }
+        switch chrome["appearance"] as? String {
+        case "dark": window.appearance = NSAppearance(named: .darkAqua)
+        case "light": window.appearance = NSAppearance(named: .aqua)
+        default: window.appearance = nil
+        }
     }
 
     // Closing only hides the window; the menu bar icon and hot key bring it back.
@@ -125,13 +174,17 @@ func buildMenu() -> NSMenu {
         }
         bar.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = menu
     }
-    add("Queue", [("Hide Queue", "hide:", "h"), ("-", "", ""), ("Quit Queue", "terminate:", "q")])
+    add("Queue", [("Settings…", "openSettings", ","), ("-", "", ""),
+                  ("Hide Queue", "hide:", "h"), ("-", "", ""), ("Quit Queue", "terminate:", "q")])
     add("Edit", [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("-", "", ""),
                  ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"),
                  ("Select All", "selectAll:", "a")])
-    add("Window", [("Show or Hide Queue  ⌃⌥Q", "toggleWindow", ""), ("Pin to Top Right", "togglePinned:", "P"), ("-", "", ""),
+    add("Window", [("Show or Hide Queue  ⌃⌥Q", "toggleWindow", ""), ("Pin to Top Right", "togglePinned:", "P"),
+                   ("Enter Full Screen", "toggleQueueFullScreen", "f"), ("-", "", ""),
                    ("Minimize", "performMiniaturize:", "m"), ("Close", "performClose:", "w")])
-    bar.item(withTitle: "Window")?.submenu?.item(withTitle: "Pin to Top Right")?.state = .on
+    let windowMenu = bar.item(withTitle: "Window")?.submenu
+    windowMenu?.item(withTitle: "Pin to Top Right")?.state = .on
+    windowMenu?.item(withTitle: "Enter Full Screen")?.keyEquivalentModifierMask = [.control, .command]
     return bar
 }
 

@@ -1,30 +1,64 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="queue">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Queue</title>
 <style>
-:root{
-  color-scheme:light dark;
-  --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
-  --accent:#5e6ad2;--tint:rgba(94,106,210,.08);--danger:#e5484d;
+/* Themes are attribute-scoped, not :root, so a settings card with data-theme previews its own colors. */
+[data-theme]{
+  color-scheme:light;--font:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;
   --shadow:0 12px 32px rgba(20,20,40,.14),0 1px 3px rgba(20,20,40,.08);
   --backlog:#a0a0aa;--todo:#7e7e89;--design:#c26bdc;--progress:#e0a800;--done:#30a46c;
   --review:#2f80ed;--paused:#d9822b;--blocked:#e5484d;--canceled:#9a9aa5;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
-  --accent:#7c86e8;--tint:rgba(124,134,232,.11);
-  --shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
-  --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
-  --review:#4ea7fc;--paused:#f2994a;--blocked:#f2555a;--canceled:#8d8d98;
-}}
+[data-theme=queue]{
+  --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
+  --accent:#5e6ad2;--tint:rgba(94,106,210,.08);--danger:#e5484d;
+}
+/* Palettes below are BisprBlow's (Sources/BisprBlow/UI/Theme.swift): paper, dusk, world, carnival. */
+[data-theme=light],[data-theme=system]{
+  --bg:#fdfdfb;--surface:#fff;--hover:#f4f5f1;--line:#d7dcda;--text:#2d2d2d;--muted:#5c5c5c;--faint:#8c8c8c;
+  --accent:#1fa2ff;--tint:rgba(31,162,255,.10);--danger:#ef4444;--done:#15803d;--blocked:#ef4444;
+}
+[data-theme=world]{
+  --bg:#fbf8ff;--surface:#fff;--hover:#f0eafd;--line:#ddd1f4;--text:#241a47;--muted:#5b4c8a;--faint:#9086b0;
+  --accent:#2bc4de;--tint:rgba(43,196,222,.12);--danger:#f0479b;--done:#1fae9c;--blocked:#f0479b;
+}
+[data-theme=unhinged]{
+  --bg:#fff0fa;--surface:#fffbd6;--hover:#cbf7ff;--line:#8b27c9;--text:#1b0033;--muted:#7c1fbf;--faint:#9b2fa8;
+  --accent:#ff00a8;--tint:rgba(255,0,168,.12);--danger:#ff0054;--done:#2fbf14;--blocked:#ff0054;
+  --font:"Comic Sans MS","Chalkboard SE","Marker Felt",cursive;
+}
+[data-theme=dark]{
+  color-scheme:dark;--shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
+  --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
+  --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;
+  --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#4ade80;
+  --review:#4ea7fc;--paused:#f2994a;--blocked:#f87171;--canceled:#8d8d98;
+}
+@media (prefers-color-scheme:dark){
+  [data-theme=queue],[data-theme=system]{
+    color-scheme:dark;--shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
+    --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
+    --review:#4ea7fc;--paused:#f2994a;--blocked:#f2555a;--canceled:#8d8d98;
+  }
+  [data-theme=queue]{
+    --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
+    --accent:#7c86e8;--tint:rgba(124,134,232,.11);
+  }
+  [data-theme=system]{
+    --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
+    --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;--done:#4ade80;--blocked:#f87171;
+  }
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+body{background:var(--bg);color:var(--text);font:13px/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
 main{max-width:760px;margin:0 auto;padding:0 16px 20px}
+/* Full screen on a big display: use the room instead of a centered column. */
+@media (min-width:1200px){main{max-width:min(1200px,80vw);padding-top:24px}}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
 svg{display:block;flex:none}
 kbd{display:inline-block;min-width:18px;padding:2px 5px;font:500 10.5px/1 -apple-system,system-ui,sans-serif;text-align:center;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px}
@@ -99,6 +133,31 @@ body.sorting li .del{opacity:0;animation:none}
 
 footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:32px 0 4px;color:var(--faint);font-size:11px}
 footer span{display:flex;align-items:center;gap:4px}
+
+.right{display:flex;align-items:center;gap:8px}
+.icon-btn{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:var(--faint)}
+.icon-btn:hover{color:var(--text);background:var(--hover)}
+#settings{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);animation:pop .15s ease-out}
+#settings .inner{max-width:640px;margin:0 auto;padding:8px 16px 24px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;height:40px;font-size:15px}
+.section-label{margin:18px 0 8px;font-size:10.5px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--faint)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.theme{position:relative;display:flex;flex-direction:column;gap:8px;padding:10px;text-align:left;border-radius:10px;
+  background:var(--bg);color:var(--text);font-family:var(--font);border:1px solid var(--line)}
+.theme:hover{border-color:var(--accent)}
+.theme.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+.theme .mock{display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:7px;background:var(--surface);border:1px solid var(--line)}
+.theme .mock i{display:flex;align-items:center;gap:6px;height:14px;padding:0 5px;border-radius:4px;font-style:normal}
+.theme .mock i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d)}
+.theme .mock i::after{content:"";flex:1;height:4px;border-radius:2px;background:var(--line)}
+.theme .mock i:first-child{background:var(--tint)}
+.theme .mock i:first-child::after{background:var(--accent);opacity:.55}
+.theme b{font-size:13px;font-weight:600}
+.theme small{font-size:11px;color:var(--muted)}
+.theme .check{position:absolute;top:8px;right:8px;color:var(--accent)}
+.shortcuts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center;margin:0;color:var(--muted);font-size:12px}
+.shortcuts dt{display:flex;gap:3px}
+.shortcuts dd{margin:0}
 </style>
 </head>
 <body>
@@ -111,7 +170,8 @@ footer span{display:flex;align-items:center;gap:4px}
     </label>
   </div>
 
-  <div class="bar"><span><b>Queue</b><span class="count" id="queueCount"></span></span><span id="summary"></span></div>
+  <div class="bar"><span><b>Queue</b><span class="count" id="queueCount"></span></span>
+    <span class="right"><span id="summary"></span><button class="icon-btn" id="openSettings" title="Settings (⌘,)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 4h4M9 4h3M2 10h2M7 10h5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="5.5" cy="10" r="1.5"/></svg></button></span></div>
   <ul id="queue"></ul>
 
   <section id="doneSection">
@@ -131,6 +191,21 @@ footer span{display:flex;align-items:center;gap:4px}
     <span><kbd>N</kbd> new</span>
   </footer>
 </main>
+
+<div id="settings" hidden>
+  <div class="inner">
+    <div class="sheet-head"><b>Settings</b><button class="icon-btn" id="closeSettings" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
+    <div class="section-label">Theme</div>
+    <div class="themes" id="themes"></div>
+    <div class="section-label">Shortcuts</div>
+    <dl class="shortcuts">
+      <dt><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Q</kbd></dt><dd>Show or hide Queue from any app</dd>
+      <dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Pin to the top-right corner, above other apps</dd>
+      <dt><kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Settings</dd>
+    </dl>
+  </div>
+</div>
 
 <script>
 const STATUSES = [
@@ -197,6 +272,50 @@ function save() {
   native ? native.postMessage(json) : localStorage.setItem('queue', json);
 }
 function commit() { save(); render(); }
+
+const THEMES = [
+  { id: 'queue', label: 'Queue', note: 'Indigo, follows macOS', followsSystem: true },
+  { id: 'system', label: 'System', note: 'Light or Dark, follows macOS', followsSystem: true },
+  { id: 'light', label: 'Light', note: 'Paper and sky blue' },
+  { id: 'dark', label: 'Dark', note: 'Charcoal dusk' },
+  { id: 'world', label: 'World', note: 'Cyan skies, lavender clouds' },
+  { id: 'unhinged', label: 'Unhinged', note: 'Someone will leave this on' },
+];
+let settings = loadSettings();
+
+// Same split as tasks: the app injects window.__SETTINGS and saves natively; a browser uses localStorage.
+function loadSettings() {
+  try {
+    const s = window.__SETTINGS ?? JSON.parse(localStorage.getItem('queue-settings') || '{}');
+    return s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+  } catch { return {}; }
+}
+function saveSettings() {
+  const json = JSON.stringify(settings), native = window.webkit?.messageHandlers?.settings;
+  native ? native.postMessage(json) : localStorage.setItem('queue-settings', json);
+}
+
+function applyTheme() {
+  const theme = THEMES.find(t => t.id === settings.theme) ?? THEMES[0];
+  document.documentElement.dataset.theme = theme.id;
+  // The titlebar and traffic lights are AppKit's; the app paints them to match.
+  window.webkit?.messageHandlers?.chrome?.postMessage({
+    background: getComputedStyle(document.body).backgroundColor,
+    appearance: theme.followsSystem ? 'system' : theme.id === 'dark' ? 'dark' : 'light',
+  });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+const MOCK_STATUSES = ['progress', 'review', 'todo'];
+function renderThemes() {
+  $('#themes').innerHTML = THEMES.map(t => `<button class="theme${t.id === document.documentElement.dataset.theme ? ' on' : ''}" data-theme="${t.id}">
+    <span class="mock">${MOCK_STATUSES.map(s => `<i style="--d:var(--${s})"></i>`).join('')}</span>
+    <b>${t.label}</b><small>${t.note}</small>
+    ${t.id === document.documentElement.dataset.theme ? `<span class="check">${CHECK}</span>` : ''}
+  </button>`).join('');
+}
+function openSettings() { closeMenu(); renderThemes(); $('#settings').hidden = false; }
+function closeSettings() { $('#settings').hidden = true; }
 
 const TAGS = ['Now', 'Next'];
 // i = queue position, -1 for done rows.
@@ -390,7 +509,23 @@ $('#clearDone').addEventListener('click', e => {
   setTimeout(disarm, 3000);
 });
 
+$('#openSettings').addEventListener('click', openSettings);
+$('#closeSettings').addEventListener('click', closeSettings);
+$('#themes').addEventListener('click', e => {
+  const card = e.target.closest('.theme');
+  if (!card) return;
+  settings.theme = card.dataset.theme;
+  saveSettings();
+  applyTheme();
+  renderThemes();
+});
+
 document.addEventListener('keydown', e => {
+  if (e.metaKey && e.key === ',') { e.preventDefault(); return openSettings(); }
+  if (!$('#settings').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
+    return;
+  }
   if (menu) {
     if (e.key === 'Escape') closeMenu();
     else if (/^[1-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, STATUSES[e.key - 1].id); }
@@ -419,6 +554,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 
+applyTheme();
 render();
 </script>
 </body>
