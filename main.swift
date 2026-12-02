@@ -1,8 +1,12 @@
+import Carbon
 import Cocoa
 import WebKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
     private var window: NSWindow!
+    private var web: WKWebView!
+    private var statusItem: NSStatusItem!
+    private var hotKey: EventHotKeyRef?
     private let store: URL = {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Queue", isDirectory: true)
@@ -16,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             source: "window.__TASKS = \(loadTasks());", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(self, name: "save")
 
-        let web = WKWebView(frame: .zero, configuration: config)
+        web = WKWebView(frame: .zero, configuration: config)
         web.setValue(false, forKey: "drawsBackground")
         let page = Bundle.main.url(forResource: "index", withExtension: "html")!
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
@@ -34,8 +38,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         window.minSize = NSSize(width: 340, height: 300)
         window.contentView = web
+        window.isReleasedWhenClosed = false
         setPinned(true)
         window.makeKeyAndOrderFront(nil)
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "list.number", accessibilityDescription: "Queue")
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(toggleWindow)
+        registerHotKey()
+    }
+
+    // Hidden or behind another app: bring it up ready to type. Already in front: hide it.
+    @objc func toggleWindow() {
+        if window.isVisible && NSApp.isActive {
+            window.orderOut(nil)
+            return
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        web.evaluateJavaScript("document.getElementById('new').focus()")
+    }
+
+    // Carbon hot keys work system-wide without asking for Accessibility access.
+    private func registerHotKey() {
+        var pressed = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
+            Unmanaged<AppDelegate>.fromOpaque(context!).takeUnretainedValue().toggleWindow()
+            return noErr
+        }, 1, &pressed, Unmanaged.passUnretained(self).toOpaque(), nil)
+        let queueHotKeyId = EventHotKeyID(signature: OSType(0x5155_4555), id: 1) // "QUEU"
+        RegisterEventHotKey(UInt32(kVK_ANSI_Q), UInt32(controlKey | optionKey), queueHotKeyId,
+                            GetApplicationEventTarget(), 0, &hotKey)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !window.isVisible { toggleWindow() }
+        return true
     }
 
     // Pinned = floats above other apps on every Space, docked to the top-right corner.
@@ -71,7 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         catch { NSLog("Queue: save failed: \(error)") }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    // Closing only hides the window; the menu bar icon and hot key bring it back.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 // Edit menu is what makes ⌘C/⌘V/⌘A/⌘Z work inside the web view.
@@ -89,13 +129,15 @@ func buildMenu() -> NSMenu {
     add("Edit", [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("-", "", ""),
                  ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"),
                  ("Select All", "selectAll:", "a")])
-    add("Window", [("Pin to Top Right", "togglePinned:", "P"), ("-", "", ""),
+    add("Window", [("Show or Hide Queue  ⌃⌥Q", "toggleWindow", ""), ("Pin to Top Right", "togglePinned:", "P"), ("-", "", ""),
                    ("Minimize", "performMiniaturize:", "m"), ("Close", "performClose:", "w")])
     bar.item(withTitle: "Window")?.submenu?.item(withTitle: "Pin to Top Right")?.state = .on
     return bar
 }
 
 let app = NSApplication.shared
+// Menu bar app with no Dock icon: only accessory apps can float over other apps' full-screen Spaces.
+app.setActivationPolicy(.accessory)
 let delegate = AppDelegate()
 app.delegate = delegate
 app.mainMenu = buildMenu()
