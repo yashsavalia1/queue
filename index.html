@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Queue</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
+  --accent:#5e6ad2;--tint:rgba(94,106,210,.08);--danger:#e5484d;
+  --shadow:0 12px 32px rgba(20,20,40,.14),0 1px 3px rgba(20,20,40,.08);
+  --backlog:#a0a0aa;--todo:#7e7e89;--design:#c26bdc;--progress:#e0a800;--done:#30a46c;
+  --review:#2f80ed;--paused:#d9822b;--blocked:#e5484d;--canceled:#9a9aa5;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
+  --accent:#7c86e8;--tint:rgba(124,134,232,.11);
+  --shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
+  --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
+  --review:#4ea7fc;--paused:#f2994a;--blocked:#f2555a;--canceled:#8d8d98;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+main{max-width:760px;margin:0 auto;padding:0 16px 20px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
+svg{display:block;flex:none}
+kbd{display:inline-block;min-width:18px;padding:2px 5px;font:500 10.5px/1 -apple-system,system-ui,sans-serif;text-align:center;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px}
+
+.composer{position:sticky;top:0;z-index:2;padding:4px 0 10px;background:var(--bg)}
+.field{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px 0 12px;background:var(--surface);border:1px solid var(--line);border-radius:9px;transition:border-color .15s,box-shadow .15s}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+.field>svg{color:var(--faint)}
+.field{cursor:text}
+/* Inherited user-select:none hides the caret in WebKit inputs. */
+.field input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:13.5px;-webkit-user-select:text;user-select:text;cursor:text;caret-color:var(--accent)}
+.field input::placeholder{color:var(--faint)}
+.hint{display:flex;align-items:center;gap:5px;color:var(--faint);font-size:11px;white-space:nowrap}
+.hint span{margin-right:6px}
+.hint span:last-child{margin-right:0}
+@media (max-width:480px){.hint{display:none}}
+
+.bar{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 8px;color:var(--muted);font-size:12px;font-weight:500}
+.bar b{font-weight:600;color:var(--text)}
+.count{margin-left:6px;color:var(--faint);font-variant-numeric:tabular-nums}
+#summary{display:flex;gap:12px}
+#summary span{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+
+ul{position:relative;list-style:none;margin:0;padding:0}
+li{position:relative;display:flex;align-items:center;gap:8px;height:38px;padding:0 6px 0 2px;border-radius:7px;outline:none}
+li:hover{background:var(--hover)}
+li:focus-visible{box-shadow:inset 0 0 0 1.5px var(--accent)}
+li.now{height:48px;background:var(--tint)}
+li.now .title{font-size:15.5px;font-weight:600}
+li.now::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--accent)}
+body.sorting #queue li:not(.dragging){opacity:.3;transition:opacity .15s}
+body.sorting li:not(.now):hover{background:none}
+li.dragging{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--accent)}
+li.empty{height:auto;padding:40px 0;justify-content:center;color:var(--faint);background:none}
+.handle{position:relative;flex:none;width:22px;height:22px;color:var(--faint)}
+.handle>*{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .1s}
+.num{font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.grip{opacity:0;cursor:grab}
+li[draggable=true]:hover .grip{opacity:1}
+li[draggable=true]:hover .num{opacity:0}
+.status,.del{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:6px}
+.status:hover,.del:hover{background:var(--line)}
+.title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13.5px}
+.title[contenteditable]{text-overflow:clip;outline:none;-webkit-user-select:text;user-select:text;cursor:text}
+.tag{flex:none;padding:0 7px;border-radius:9px;font-size:11px;font-weight:500;line-height:18px;color:var(--accent);background:var(--tint)}
+.tag.next{color:var(--muted);background:none;box-shadow:inset 0 0 0 1px var(--line)}
+.tag:empty{display:none}
+.del{color:var(--faint);opacity:0;transition:opacity .15s}
+/* Animation, not just transition: rows re-inserted by a drag or re-render get no transition. */
+li:hover .del{opacity:1;animation:fade-in .15s}
+body.sorting li .del{opacity:0;animation:none}
+@keyframes fade-in{from{opacity:0}}
+.del:hover{color:var(--text)}
+#done .title{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+
+#doneSection{margin-top:16px}
+.toggle{display:flex;align-items:center;gap:6px;color:var(--muted);font-weight:500}
+.toggle svg{transition:transform .15s}
+.toggle.closed svg{transform:rotate(-90deg)}
+.clear{padding:3px 6px;border-radius:5px;font-size:12px;color:var(--faint)}
+.clear:hover{color:var(--text);background:var(--hover)}
+.clear.armed{color:var(--danger)}
+
+.menu{position:fixed;z-index:10;width:200px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);animation:pop .12s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-3px) scale(.98)}}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 8px;border-radius:6px;text-align:left}
+.menu button:hover{background:var(--hover)}
+.menu .label{flex:1}
+.menu .on{color:var(--accent)}
+
+footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:32px 0 4px;color:var(--faint);font-size:11px}
+footer span{display:flex;align-items:center;gap:4px}
+</style>
+</head>
+<body>
+<main>
+  <div class="composer">
+    <label class="field">
+      <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <input id="new" placeholder="Add to queue…" autofocus autocomplete="off" spellcheck="false">
+      <span class="hint"><kbd>↵</kbd><span>add</span><kbd>⌘↵</kbd><span>add to top</span></span>
+    </label>
+  </div>
+
+  <div class="bar"><span><b>Queue</b><span class="count" id="queueCount"></span></span><span id="summary"></span></div>
+  <ul id="queue"></ul>
+
+  <section id="doneSection">
+    <div class="bar">
+      <button class="toggle" id="toggleDone"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.5 3.75 5 6.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Closed<span class="count" id="doneCount"></span></button>
+      <button class="clear" id="clearDone">Clear</button>
+    </div>
+    <ul id="done"></ul>
+  </section>
+
+  <footer>
+    <span>Drag or <kbd>⌥</kbd><kbd>↑</kbd><kbd>↓</kbd> to reorder</span>
+    <span><kbd>⇧</kbd><kbd>⌥</kbd><kbd>↑</kbd> to top</span>
+    <span><kbd>1</kbd>–<kbd>9</kbd> status</span>
+    <span><kbd>↵</kbd> rename</span>
+    <span><kbd>⌘</kbd><kbd>⌫</kbd> delete</span>
+    <span><kbd>N</kbd> new</span>
+  </footer>
+</main>
+
+<script>
+const STATUSES = [
+  { id: 'backlog', label: 'Backlog' },
+  { id: 'todo', label: 'Todo' },
+  { id: 'design', label: 'In Design' },
+  { id: 'progress', label: 'In Progress' },
+  { id: 'review', label: 'In Review' },
+  { id: 'paused', label: 'Paused' },
+  { id: 'blocked', label: 'Blocked' },
+  { id: 'done', label: 'Done' },
+  { id: 'canceled', label: 'Canceled' },
+];
+// Closed statuses leave the queue for the Closed section.
+const CLOSED = ['done', 'canceled'];
+const LABEL = Object.fromEntries(STATUSES.map(s => [s.id, s.label]));
+
+function pie(f) {
+  const a = f * 2 * Math.PI, x = 7 + 3 * Math.sin(a), y = 7 - 3 * Math.cos(a);
+  return `<path d="M7 7V4A3 3 0 ${f > .5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="currentColor"/>`;
+}
+const RING = '<circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"';
+const filled = glyph => `<circle cx="7" cy="7" r="6.75" fill="currentColor"/><path d="${glyph}" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+const SHAPES = {
+  backlog: RING + ' stroke-dasharray="2.36 2.36"/>',
+  todo: RING + '/>',
+  design: RING + '/>' + pie(.25),
+  progress: RING + '/>' + pie(.5),
+  review: RING + '/>' + pie(.75),
+  paused: RING + '/><path d="M5.7 4.9v4.2M8.3 4.9v4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+  blocked: filled('M4.5 7h5'),
+  done: filled('M4.3 7.2l1.8 1.8 3.6-3.9'),
+  canceled: filled('M5.1 5.1l3.8 3.8M8.9 5.1l-3.8 3.8'),
+};
+const icon = s => `<svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--${SHAPES[s] ? s : 'todo'})">${SHAPES[s] ?? SHAPES.todo}</svg>`;
+const GRIP = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg>';
+const X = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const CHECK = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const $ = s => document.querySelector(s);
+const q = $('#queue');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const isClosed = t => CLOSED.includes(t.status);
+const find = id => tasks.find(t => t.id === id);
+const focusRow = id => document.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.focus();
+const queueIds = () => tasks.filter(t => !isClosed(t)).map(t => t.id);
+
+let tasks = load(), dragging = null, menu = null, showDone = true;
+
+// Native app injects window.__TASKS and a save handler; plain browser falls back to localStorage.
+function load() {
+  try {
+    const t = window.__TASKS ?? JSON.parse(localStorage.getItem('queue') || '[]');
+    return Array.isArray(t) ? t : [];
+  } catch { return []; }
+}
+function save() {
+  const json = JSON.stringify(tasks), native = window.webkit?.messageHandlers?.save;
+  native ? native.postMessage(json) : localStorage.setItem('queue', json);
+}
+function commit() { save(); render(); }
+
+const TAGS = ['Now', 'Next'];
+// i = queue position, -1 for done rows.
+function row(t, i) {
+  const queued = i >= 0, tag = TAGS[i] ?? '';
+  return `<li data-id="${esc(t.id)}" tabindex="0"${queued ? ' draggable="true"' : ''}>
+    <span class="handle">${queued ? `<span class="num"></span><span class="grip">${GRIP}</span>` : ''}</span>
+    <button class="status" tabindex="-1" title="${LABEL[t.status] ?? 'Todo'}">${icon(t.status)}</button>
+    <span class="title">${esc(t.title)}</span>
+    ${queued ? `<span class="tag${i === 1 ? ' next' : ''}" data-want="${tag}">${tag}</span>` : ''}
+    <button class="del" tabindex="-1" title="Delete">${X}</button>
+  </li>`;
+}
+
+function render() {
+  const focused = document.activeElement?.closest?.('li[data-id]')?.dataset.id;
+  const queue = tasks.filter(t => !isClosed(t)), done = tasks.filter(isClosed).reverse();
+  q.innerHTML = queue.map(row).join('') || '<li class="empty">Queue is empty. Add what you\'re working on.</li>';
+  $('#done').innerHTML = done.map(t => row(t, -1)).join('');
+  $('#queueCount').textContent = queue.length || '';
+  $('#doneCount').textContent = done.length;
+  $('#doneSection').hidden = !done.length;
+  $('#done').hidden = !showDone;
+  $('#toggleDone').classList.toggle('closed', !showDone);
+  $('#summary').innerHTML = STATUSES.filter(s => !CLOSED.includes(s.id)).reverse()
+    .map(s => [s, queue.filter(t => t.status === s.id).length]).filter(([, n]) => n)
+    .map(([s, n]) => `<span title="${s.label}">${icon(s.id)}${n}</span>`).join('');
+  decorate();
+  if (focused) focusRow(focused);
+}
+
+// Position numbers and Now/Next follow DOM order, so they update live while dragging.
+function decorate() {
+  q.querySelectorAll('li[data-id]').forEach((li, i) => {
+    li.querySelector('.num').textContent = i + 1;
+    li.classList.toggle('now', i === 0);
+    const tag = li.querySelector('.tag'), want = TAGS[i] ?? '';
+    if (tag.dataset.want === want) return;
+    tag.dataset.want = want;
+    tag.getAnimations().forEach(a => a.cancel());
+    if (want) {
+      tag.textContent = want;
+      tag.classList.toggle('next', i === 1);
+      tag.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    } else {
+      // Fade out first; only clear if it wasn't re-tagged mid-fade.
+      tag.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' })
+        .onfinish = () => { if (!tag.dataset.want) { tag.textContent = ''; tag.classList.remove('next'); } };
+    }
+  });
+}
+
+function add(title, top) {
+  const t = { id: uid(), title, status: 'todo' };
+  top ? tasks.unshift(t) : tasks.push(t);
+  commit();
+}
+function remove(id) { tasks = tasks.filter(t => t.id !== id); commit(); }
+function setStatus(id, status) {
+  const t = find(id);
+  if (!t || t.status === status) return;
+  const crossing = isClosed(t) !== CLOSED.includes(status);
+  t.status = status;
+  if (crossing) { tasks = tasks.filter(x => x !== t); tasks.push(t); } // re-queued items go to the back
+  commit();
+}
+function reorder(ids) {
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  const ordered = ids.map(id => byId.get(id)).filter(Boolean);
+  const missed = tasks.filter(t => !isClosed(t) && !ordered.includes(t));
+  tasks = [...ordered, ...missed, ...tasks.filter(isClosed)];
+  commit();
+}
+function move(id, to) {
+  const ids = queueIds(), from = ids.indexOf(id);
+  to = Math.max(0, Math.min(ids.length - 1, to));
+  if (from < 0 || from === to) return;
+  ids.splice(from, 1);
+  ids.splice(to, 0, id);
+  reorder(ids);
+}
+
+function openMenu(id, anchor) {
+  closeMenu();
+  const t = find(id), el = document.createElement('div');
+  el.className = 'menu';
+  el.innerHTML = STATUSES.map((s, i) =>
+    `<button data-status="${s.id}">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${i + 1}</kbd></button>`).join('');
+  document.body.append(el);
+  const r = anchor.getBoundingClientRect();
+  const below = r.bottom + 4 + el.offsetHeight <= innerHeight;
+  el.style.left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8)) + 'px';
+  el.style.top = Math.max(8, below ? r.bottom + 4 : r.top - 4 - el.offsetHeight) + 'px';
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) { closeMenu(); setStatus(id, b.dataset.status); }
+  });
+  menu = { el, id };
+}
+function closeMenu() { menu?.el.remove(); menu = null; }
+
+function edit(li) {
+  const el = li.querySelector('.title'), id = li.dataset.id;
+  let refocus = false, cancel = false;
+  li.draggable = false;
+  el.contentEditable = 'plaintext-only';
+  el.focus();
+  getSelection().selectAllChildren(el);
+  el.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); refocus = true; el.blur(); }
+    if (e.key === 'Escape') { refocus = cancel = true; el.blur(); }
+  });
+  el.addEventListener('blur', () => {
+    const v = el.textContent.replace(/\s+/g, ' ').trim(), t = find(id);
+    if (t && v && !cancel) t.title = v;
+    commit();
+    if (refocus) focusRow(id);
+  }, { once: true });
+}
+
+// Drag: live-reorder the DOM with a FLIP animation, commit the order on drop.
+function flip(mutate) {
+  const rows = [...q.children], tops = rows.map(li => li.offsetTop);
+  mutate();
+  rows.forEach((li, i) => {
+    const dy = tops[i] - li.offsetTop;
+    if (dy) li.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  });
+}
+q.addEventListener('dragstart', e => {
+  const li = e.target.closest?.('li[draggable="true"]');
+  if (!li) return;
+  dragging = li;
+  closeMenu();
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', li.querySelector('.title').textContent);
+  // After the drag image snapshot, so the ghost isn't dimmed.
+  requestAnimationFrame(() => { li.classList.add('dragging'); document.body.classList.add('sorting'); });
+});
+// Window-wide handlers also stop dropped files from navigating the app away.
+document.addEventListener('dragover', e => {
+  e.preventDefault();
+  if (!dragging) return;
+  e.dataTransfer.dropEffect = 'move';
+  const y = e.clientY - q.getBoundingClientRect().top;
+  const before = [...q.children].find(li => li !== dragging && y < li.offsetTop + li.offsetHeight / 2) ?? null;
+  if (before === dragging.nextElementSibling) return;
+  // decorate inside the measured mutation: Now's taller row shifts the others.
+  flip(() => { q.insertBefore(dragging, before); decorate(); });
+});
+document.addEventListener('drop', e => e.preventDefault());
+q.addEventListener('dragend', () => {
+  if (!dragging) return;
+  dragging = null;
+  document.body.classList.remove('sorting');
+  reorder([...q.querySelectorAll('li[data-id]')].map(li => li.dataset.id));
+});
+
+$('#new').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) {
+    const v = e.target.value.trim();
+    if (v) { add(v, e.metaKey); e.target.value = ''; }
+  } else if (e.key === 'Escape') e.target.blur();
+  else if (e.key === 'ArrowDown') { e.preventDefault(); $('li[data-id]')?.focus(); }
+});
+
+document.addEventListener('click', e => {
+  const li = e.target.closest('li[data-id]');
+  if (!li) return;
+  const status = e.target.closest('.status');
+  if (status) menu?.id === li.dataset.id ? closeMenu() : openMenu(li.dataset.id, status);
+  else if (e.target.closest('.del')) remove(li.dataset.id);
+});
+document.addEventListener('mousedown', e => {
+  if (menu && !menu.el.contains(e.target) && !e.target.closest('.status')) closeMenu();
+});
+document.addEventListener('dblclick', e => {
+  const li = e.target.closest('li[data-id]');
+  if (li && !e.target.closest('button')) edit(li);
+});
+addEventListener('resize', closeMenu);
+addEventListener('scroll', closeMenu);
+
+$('#toggleDone').addEventListener('click', () => { showDone = !showDone; render(); });
+$('#clearDone').addEventListener('click', e => {
+  const b = e.currentTarget, disarm = () => { b.classList.remove('armed'); b.textContent = 'Clear'; };
+  if (b.classList.contains('armed')) { disarm(); tasks = tasks.filter(t => !isClosed(t)); commit(); return; }
+  b.classList.add('armed');
+  b.textContent = 'Click again to clear';
+  setTimeout(disarm, 3000);
+});
+
+document.addEventListener('keydown', e => {
+  if (menu) {
+    if (e.key === 'Escape') closeMenu();
+    else if (/^[1-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, STATUSES[e.key - 1].id); }
+    else return;
+    return e.preventDefault();
+  }
+  if (e.target.closest?.('input,[contenteditable]')) return;
+  const li = e.target.closest?.('li[data-id]'), k = e.key;
+  if (!li) {
+    if (k === 'n' || k === '/') { e.preventDefault(); $('#new').focus(); }
+    return;
+  }
+  const id = li.dataset.id, rows = [...document.querySelectorAll('li[data-id]')], i = rows.indexOf(li);
+  if (/^[1-9]$/.test(k) && !e.metaKey) setStatus(id, STATUSES[k - 1].id);
+  else if (k === 'ArrowUp' || k === 'ArrowDown') {
+    const d = k === 'ArrowUp' ? -1 : 1;
+    if (e.altKey && li.draggable) move(id, e.shiftKey ? (d < 0 ? 0 : Infinity) : queueIds().indexOf(id) + d);
+    else rows[i + d]?.focus();
+  }
+  else if (k === 'Enter') edit(li);
+  else if (k === 's') openMenu(id, li.querySelector('.status'));
+  else if (k === 'Backspace' && e.metaKey) { (rows[i + 1] ?? rows[i - 1])?.focus(); remove(id); }
+  else if (k === 'n' || k === '/') $('#new').focus();
+  else if (k === 'Escape') li.blur();
+  else return;
+  e.preventDefault();
+});
+
+render();
+</script>
+</body>
+</html>

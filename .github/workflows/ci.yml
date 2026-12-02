@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check page script syntax
+        run: |
+          sed -n '/<script>/,/<\/script>/p' index.html | sed '1d;$d' > "$RUNNER_TEMP/page.js"
+          node --check "$RUNNER_TEMP/page.js"
+
+      - name: Build app
+        run: ./build.sh
+
+      - name: Check app bundle
+        run: |
+          test -x build/Queue.app/Contents/MacOS/Queue
+          test -f build/Queue.app/Contents/Resources/index.html
+          test -f build/Queue.app/Contents/Resources/AppIcon.icns
+          codesign --verify --deep build/Queue.app
