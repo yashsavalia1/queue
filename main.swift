@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let page = Bundle.main.url(forResource: "index", withExtension: "html")!
         web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 760),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 560),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Queue"
@@ -32,11 +32,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 ? NSColor(srgbRed: 0x11 / 255.0, green: 0x11 / 255.0, blue: 0x13 / 255.0, alpha: 1)
                 : NSColor(srgbRed: 0xfb / 255.0, green: 0xfb / 255.0, blue: 0xfc / 255.0, alpha: 1)
         }
-        window.minSize = NSSize(width: 420, height: 360)
+        window.minSize = NSSize(width: 340, height: 300)
         window.contentView = web
-        window.center()
-        window.setFrameAutosaveName("QueueWindow")
+        setPinned(true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    // Pinned = floats above other apps on every Space, docked to the top-right corner.
+    private func setPinned(_ isPinned: Bool) {
+        window.level = isPinned ? .floating : .normal
+        window.collectionBehavior = isPinned ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        guard isPinned, let screen = NSScreen.main?.visibleFrame else { return }
+        let margin: CGFloat = 12
+        window.setFrameTopLeftPoint(NSPoint(x: screen.maxX - window.frame.width - margin, y: screen.maxY - margin))
+    }
+
+    @objc func togglePinned(_ sender: NSMenuItem) {
+        let isPinned = window.level != .floating
+        setPinned(isPinned)
+        sender.state = isPinned ? .on : .off
     }
 
     // An unreadable file is set aside instead of being overwritten by the next save.
@@ -75,7 +89,9 @@ func buildMenu() -> NSMenu {
     add("Edit", [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("-", "", ""),
                  ("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"),
                  ("Select All", "selectAll:", "a")])
-    add("Window", [("Minimize", "performMiniaturize:", "m"), ("Close", "performClose:", "w")])
+    add("Window", [("Pin to Top Right", "togglePinned:", "P"), ("-", "", ""),
+                   ("Minimize", "performMiniaturize:", "m"), ("Close", "performClose:", "w")])
+    bar.item(withTitle: "Window")?.submenu?.item(withTitle: "Pin to Top Right")?.state = .on
     return bar
 }
 
