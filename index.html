@@ -45,16 +45,18 @@ kbd{display:inline-block;min-width:18px;padding:2px 5px;font:500 10.5px/1 -apple
 .bar{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 8px;color:var(--muted);font-size:12px;font-weight:500}
 .bar b{font-weight:600;color:var(--text)}
 .count{margin-left:6px;color:var(--faint);font-variant-numeric:tabular-nums}
-#summary{display:flex;gap:12px}
-#summary span{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+#summary{display:flex;gap:6px}
+#summary span{display:flex;align-items:center;gap:5px;padding:2px 8px 2px 5px;border-radius:10px;font-variant-numeric:tabular-nums;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
 
 ul{position:relative;list-style:none;margin:0;padding:0}
 li{position:relative;display:flex;align-items:center;gap:8px;height:38px;padding:0 6px 0 2px;border-radius:7px;outline:none}
 li:hover{background:var(--hover)}
 li:focus-visible{box-shadow:inset 0 0 0 1.5px var(--accent)}
-li.now{height:48px;background:var(--tint)}
+li[style]:hover{background:color-mix(in srgb,var(--c) 9%,transparent)}
+li.now{height:48px;background:color-mix(in srgb,var(--c,var(--accent)) 12%,transparent)}
 li.now .title{font-size:15.5px;font-weight:600}
-li.now::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--accent)}
+li.now::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--c,var(--accent))}
+li.now .tag{color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 16%,transparent)}
 body.sorting #queue li:not(.dragging){opacity:.3;transition:opacity .15s}
 body.sorting li:not(.now):hover{background:none}
 li.dragging{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -91,7 +93,7 @@ body.sorting li .del{opacity:0;animation:none}
 .menu{position:fixed;z-index:10;width:200px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);animation:pop .12s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(-3px) scale(.98)}}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 8px;border-radius:6px;text-align:left}
-.menu button:hover{background:var(--hover)}
+.menu button:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}
 .menu .label{flex:1}
 .menu .on{color:var(--accent)}
 
@@ -163,7 +165,11 @@ const SHAPES = {
   done: filled('M4.3 7.2l1.8 1.8 3.6-3.9'),
   canceled: filled('M5.1 5.1l3.8 3.8M8.9 5.1l-3.8 3.8'),
 };
-const icon = s => `<svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--${SHAPES[s] ? s : 'todo'})">${SHAPES[s] ?? SHAPES.todo}</svg>`;
+const colorOf = s => SHAPES[s] ? s : 'todo';
+const icon = s => `<svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--${colorOf(s)})">${SHAPES[colorOf(s)]}</svg>`;
+// Not-started statuses keep the indigo accent; the rest tint their row with the status color.
+const NEUTRAL = ['backlog', 'todo', 'canceled'];
+const rowColor = s => NEUTRAL.includes(colorOf(s)) ? '' : ` style="--c:var(--${s})"`;
 const GRIP = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg>';
 const X = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 const CHECK = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -196,7 +202,7 @@ const TAGS = ['Now', 'Next'];
 // i = queue position, -1 for done rows.
 function row(t, i) {
   const queued = i >= 0, tag = TAGS[i] ?? '';
-  return `<li data-id="${esc(t.id)}" tabindex="0"${queued ? ' draggable="true"' : ''}>
+  return `<li data-id="${esc(t.id)}" tabindex="0"${queued ? ' draggable="true"' : ''}${rowColor(t.status)}>
     <span class="handle">${queued ? `<span class="num"></span><span class="grip">${GRIP}</span>` : ''}</span>
     <button class="status" tabindex="-1" title="${LABEL[t.status] ?? 'Todo'}">${icon(t.status)}</button>
     <span class="title">${esc(t.title)}</span>
@@ -217,7 +223,7 @@ function render() {
   $('#toggleDone').classList.toggle('closed', !showDone);
   $('#summary').innerHTML = STATUSES.filter(s => !CLOSED.includes(s.id)).reverse()
     .map(s => [s, queue.filter(t => t.status === s.id).length]).filter(([, n]) => n)
-    .map(([s, n]) => `<span title="${s.label}">${icon(s.id)}${n}</span>`).join('');
+    .map(([s, n]) => `<span title="${s.label}" style="--c:var(--${s.id})">${icon(s.id)}${n}</span>`).join('');
   decorate();
   if (focused) focusRow(focused);
 }
@@ -278,7 +284,7 @@ function openMenu(id, anchor) {
   const t = find(id), el = document.createElement('div');
   el.className = 'menu';
   el.innerHTML = STATUSES.map((s, i) =>
-    `<button data-status="${s.id}">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${i + 1}</kbd></button>`).join('');
+    `<button data-status="${s.id}" style="--c:var(--${s.id})">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${i + 1}</kbd></button>`).join('');
   document.body.append(el);
   const r = anchor.getBoundingClientRect();
   const below = r.bottom + 4 + el.offsetHeight <= innerHeight;
