@@ -172,7 +172,12 @@ footer span{display:flex;align-items:center;gap:4px}
 .btn:disabled{opacity:.5}
 .link{color:var(--faint);font-size:12px}
 .link:hover{color:var(--danger)}
-.linear small{color:var(--faint);font-size:11px}
+.section-label .info{position:relative;display:inline-grid;place-items:center;width:13px;height:13px;margin-left:4px;vertical-align:-2px;border:1px solid var(--faint);border-radius:50%;font:600 9px/1 Georgia,serif;font-style:italic;letter-spacing:0;text-transform:none;outline:none}
+.section-label .info:hover,.section-label .info:focus{color:var(--accent);border-color:var(--accent)}
+.info::after{content:attr(data-tip);position:absolute;left:-6px;top:20px;z-index:5;width:260px;padding:8px 10px;border-radius:8px;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--muted);
+  font:400 11.5px/1.45 var(--font);font-style:normal;text-align:left;opacity:0;pointer-events:none;transition:opacity .12s}
+.info:hover::after,.info:focus::after{opacity:1}
 </style>
 </head>
 <body>
@@ -212,7 +217,7 @@ footer span{display:flex;align-items:center;gap:4px}
     <div class="sheet-head"><b>Settings</b><button class="icon-btn" id="closeSettings" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
     <div class="section-label">Theme</div>
     <div class="themes" id="themes"></div>
-    <div class="section-label">Linear</div>
+    <div class="section-label">Linear <span class="info" tabindex="0" data-tip="Imports open issues assigned to you. Status changes sync both ways: here on change, from Linear every 2 minutes and when Queue opens. Paused and Blocked stay local. Make a personal API key in Linear's settings; Queue keeps it in the macOS Keychain.">i</span></div>
     <div class="linear">
       <p id="linearStatus">Not connected.</p>
       <div class="row" id="linearConnect">
@@ -223,7 +228,6 @@ footer span{display:flex;align-items:center;gap:4px}
         <button class="btn" id="importLinear">Import my issues</button>
         <button class="link" id="disconnectLinear">Disconnect</button>
       </div>
-      <small>Imports open issues assigned to you. Status changes sync both ways: here on change, from Linear every 2 minutes and when Queue opens. Paused and Blocked stay local. Make a personal API key in Linear's settings; Queue keeps it in the macOS Keychain.</small>
     </div>
     <div class="section-label">Shortcuts</div>
     <dl class="shortcuts">
