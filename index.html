@@ -1,30 +1,64 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="queue">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Queue</title>
 <style>
-:root{
-  color-scheme:light dark;
-  --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
-  --accent:#5e6ad2;--tint:rgba(94,106,210,.08);--danger:#e5484d;
+/* Themes are attribute-scoped, not :root, so a settings card with data-theme previews its own colors. */
+[data-theme]{
+  color-scheme:light;--font:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;
   --shadow:0 12px 32px rgba(20,20,40,.14),0 1px 3px rgba(20,20,40,.08);
   --backlog:#a0a0aa;--todo:#7e7e89;--design:#c26bdc;--progress:#e0a800;--done:#30a46c;
   --review:#2f80ed;--paused:#d9822b;--blocked:#e5484d;--canceled:#9a9aa5;
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
-  --accent:#7c86e8;--tint:rgba(124,134,232,.11);
-  --shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
-  --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
-  --review:#4ea7fc;--paused:#f2994a;--blocked:#f2555a;--canceled:#8d8d98;
-}}
+[data-theme=queue]{
+  --bg:#fbfbfc;--surface:#fff;--hover:#f0f0f3;--line:#e6e6eb;--text:#1d1d22;--muted:#6e6e79;--faint:#a3a3ad;
+  --accent:#5e6ad2;--tint:rgba(94,106,210,.08);--danger:#e5484d;
+}
+/* Palettes below are BisprBlow's (Sources/BisprBlow/UI/Theme.swift): paper, dusk, world, carnival. */
+[data-theme=light],[data-theme=system]{
+  --bg:#fdfdfb;--surface:#fff;--hover:#f4f5f1;--line:#d7dcda;--text:#2d2d2d;--muted:#5c5c5c;--faint:#8c8c8c;
+  --accent:#1fa2ff;--tint:rgba(31,162,255,.10);--danger:#ef4444;--done:#15803d;--blocked:#ef4444;
+}
+[data-theme=world]{
+  --bg:#fbf8ff;--surface:#fff;--hover:#f0eafd;--line:#ddd1f4;--text:#241a47;--muted:#5b4c8a;--faint:#9086b0;
+  --accent:#2bc4de;--tint:rgba(43,196,222,.12);--danger:#f0479b;--done:#1fae9c;--blocked:#f0479b;
+}
+[data-theme=unhinged]{
+  --bg:#fff0fa;--surface:#fffbd6;--hover:#cbf7ff;--line:#8b27c9;--text:#1b0033;--muted:#7c1fbf;--faint:#9b2fa8;
+  --accent:#ff00a8;--tint:rgba(255,0,168,.12);--danger:#ff0054;--done:#2fbf14;--blocked:#ff0054;
+  --font:"Comic Sans MS","Chalkboard SE","Marker Felt",cursive;
+}
+[data-theme=dark]{
+  color-scheme:dark;--shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
+  --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
+  --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;
+  --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#4ade80;
+  --review:#4ea7fc;--paused:#f2994a;--blocked:#f87171;--canceled:#8d8d98;
+}
+@media (prefers-color-scheme:dark){
+  [data-theme=queue],[data-theme=system]{
+    color-scheme:dark;--shadow:0 14px 36px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05);
+    --backlog:#70707b;--todo:#b8b8c2;--design:#d68cf0;--progress:#f2c94c;--done:#3fbf7f;
+    --review:#4ea7fc;--paused:#f2994a;--blocked:#f2555a;--canceled:#8d8d98;
+  }
+  [data-theme=queue]{
+    --bg:#111113;--surface:#1b1b1f;--hover:#1c1c21;--line:#2a2a30;--text:#e9e9ee;--muted:#8d8d98;--faint:#5f5f6a;
+    --accent:#7c86e8;--tint:rgba(124,134,232,.11);
+  }
+  [data-theme=system]{
+    --bg:#1d1f22;--surface:#2e3238;--hover:#282c30;--line:#3d4249;--text:#eceef1;--muted:#9ca3ab;--faint:#7a818a;
+    --accent:#3db2ff;--tint:rgba(61,178,255,.13);--danger:#f87171;--done:#4ade80;--blocked:#f87171;
+  }
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+body{background:var(--bg);color:var(--text);font:13px/1.4 var(--font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
 main{max-width:760px;margin:0 auto;padding:0 16px 20px}
+/* Full screen on a big display: use the room instead of a centered column. */
+@media (min-width:1200px){main{max-width:min(1200px,80vw);padding-top:24px}}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:default}
 svg{display:block;flex:none}
 kbd{display:inline-block;min-width:18px;padding:2px 5px;font:500 10.5px/1 -apple-system,system-ui,sans-serif;text-align:center;color:var(--muted);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px}
@@ -45,16 +79,18 @@ kbd{display:inline-block;min-width:18px;padding:2px 5px;font:500 10.5px/1 -apple
 .bar{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 8px;color:var(--muted);font-size:12px;font-weight:500}
 .bar b{font-weight:600;color:var(--text)}
 .count{margin-left:6px;color:var(--faint);font-variant-numeric:tabular-nums}
-#summary{display:flex;gap:12px}
-#summary span{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+#summary{display:flex;gap:6px}
+#summary span{display:flex;align-items:center;gap:5px;padding:2px 8px 2px 5px;border-radius:10px;font-variant-numeric:tabular-nums;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
 
 ul{position:relative;list-style:none;margin:0;padding:0}
 li{position:relative;display:flex;align-items:center;gap:8px;height:38px;padding:0 6px 0 2px;border-radius:7px;outline:none}
 li:hover{background:var(--hover)}
 li:focus-visible{box-shadow:inset 0 0 0 1.5px var(--accent)}
-li.now{height:48px;background:var(--tint)}
+li[style]:hover{background:color-mix(in srgb,var(--c) 9%,transparent)}
+li.now{height:48px;background:color-mix(in srgb,var(--c,var(--accent)) 12%,transparent)}
 li.now .title{font-size:15.5px;font-weight:600}
-li.now::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--accent)}
+li.now::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--c,var(--accent))}
+li.now .tag{color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 16%,transparent)}
 body.sorting #queue li:not(.dragging){opacity:.3;transition:opacity .15s}
 body.sorting li:not(.now):hover{background:none}
 li.dragging{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--accent)}
@@ -91,12 +127,57 @@ body.sorting li .del{opacity:0;animation:none}
 .menu{position:fixed;z-index:10;width:200px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);animation:pop .12s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(-3px) scale(.98)}}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;height:30px;padding:0 8px;border-radius:6px;text-align:left}
-.menu button:hover{background:var(--hover)}
+.menu button:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}
 .menu .label{flex:1}
 .menu .on{color:var(--accent)}
 
 footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding:32px 0 4px;color:var(--faint);font-size:11px}
 footer span{display:flex;align-items:center;gap:4px}
+
+.right{display:flex;align-items:center;gap:8px}
+.icon-btn{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;color:var(--faint)}
+.icon-btn:hover{color:var(--text);background:var(--hover)}
+#settings{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);animation:pop .15s ease-out}
+#settings .inner{max-width:640px;margin:0 auto;padding:8px 16px 24px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;height:40px;font-size:15px}
+.section-label{margin:18px 0 8px;font-size:10.5px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--faint)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.theme{position:relative;display:flex;flex-direction:column;gap:8px;padding:10px;text-align:left;border-radius:10px;
+  background:var(--bg);color:var(--text);font-family:var(--font);border:1px solid var(--line)}
+.theme:hover{border-color:var(--accent)}
+.theme.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+.theme .mock{display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:7px;background:var(--surface);border:1px solid var(--line)}
+.theme .mock i{display:flex;align-items:center;gap:6px;height:14px;padding:0 5px;border-radius:4px;font-style:normal}
+.theme .mock i::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d)}
+.theme .mock i::after{content:"";flex:1;height:4px;border-radius:2px;background:var(--line)}
+.theme .mock i:first-child{background:var(--tint)}
+.theme .mock i:first-child::after{background:var(--accent);opacity:.55}
+.theme b{font-size:13px;font-weight:600}
+.theme small{font-size:11px;color:var(--muted)}
+.theme .check{position:absolute;top:8px;right:8px;color:var(--accent)}
+.shortcuts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center;margin:0;color:var(--muted);font-size:12px}
+.shortcuts dt{display:flex;gap:3px}
+.shortcuts dd{margin:0}
+
+.issue{flex:none;padding:3px 5px;border-radius:5px;font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--faint)}
+.issue:hover{color:var(--accent);background:var(--tint)}
+.linear{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px}
+.linear p{margin:0;color:var(--muted)}
+.linear p.error{color:var(--danger)}
+.linear .row{display:flex;align-items:center;gap:8px}
+.linear input{flex:1;min-width:0;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;outline:0;background:var(--bg);color:var(--text);font:inherit;-webkit-user-select:text;user-select:text}
+.linear input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+.btn{height:30px;padding:0 12px;border-radius:7px;font-weight:500;color:#fff;background:var(--accent)}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5}
+.link{color:var(--faint);font-size:12px}
+.link:hover{color:var(--danger)}
+.section-label .info{position:relative;display:inline-grid;place-items:center;width:13px;height:13px;margin-left:4px;vertical-align:-2px;border:1px solid var(--faint);border-radius:50%;font:600 9px/1 Georgia,serif;font-style:italic;letter-spacing:0;text-transform:none;outline:none}
+.section-label .info:hover,.section-label .info:focus{color:var(--accent);border-color:var(--accent)}
+.info::after{content:attr(data-tip);position:absolute;left:-6px;top:20px;z-index:5;width:260px;padding:8px 10px;border-radius:8px;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);color:var(--muted);
+  font:400 11.5px/1.45 var(--font);font-style:normal;text-align:left;opacity:0;pointer-events:none;transition:opacity .12s}
+.info:hover::after,.info:focus::after{opacity:1}
 </style>
 </head>
 <body>
@@ -109,7 +190,8 @@ footer span{display:flex;align-items:center;gap:4px}
     </label>
   </div>
 
-  <div class="bar"><span><b>Queue</b><span class="count" id="queueCount"></span></span><span id="summary"></span></div>
+  <div class="bar"><span><b>Queue</b><span class="count" id="queueCount"></span></span>
+    <span class="right"><span id="summary"></span><button class="icon-btn" id="openSettings" title="Settings (⌘,)"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 4h4M9 4h3M2 10h2M7 10h5"/><circle cx="7.5" cy="4" r="1.5"/><circle cx="5.5" cy="10" r="1.5"/></svg></button></span></div>
   <ul id="queue"></ul>
 
   <section id="doneSection">
@@ -129,6 +211,33 @@ footer span{display:flex;align-items:center;gap:4px}
     <span><kbd>N</kbd> new</span>
   </footer>
 </main>
+
+<div id="settings" hidden>
+  <div class="inner">
+    <div class="sheet-head"><b>Settings</b><button class="icon-btn" id="closeSettings" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
+    <div class="section-label">Theme</div>
+    <div class="themes" id="themes"></div>
+    <div class="section-label">Linear <span class="info" tabindex="0" data-tip="Imports open issues assigned to you. Status changes sync both ways: here on change, from Linear every 2 minutes and when Queue opens. Paused and Blocked stay local. Make a personal API key in Linear's settings; Queue keeps it in the macOS Keychain.">i</span></div>
+    <div class="linear">
+      <p id="linearStatus">Not connected.</p>
+      <div class="row" id="linearConnect">
+        <input id="linearKey" type="password" placeholder="Personal API key (lin_api_…)" autocomplete="off" spellcheck="false">
+        <button class="btn" id="saveLinearKey">Connect</button>
+      </div>
+      <div class="row" id="linearActions" hidden>
+        <button class="btn" id="importLinear">Import my issues</button>
+        <button class="link" id="disconnectLinear">Disconnect</button>
+      </div>
+    </div>
+    <div class="section-label">Shortcuts</div>
+    <dl class="shortcuts">
+      <dt><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Q</kbd></dt><dd>Show or hide Queue from any app</dd>
+      <dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></dt><dd>Pin to the top-right corner, above other apps</dd>
+      <dt><kbd>⌃</kbd><kbd>⌘</kbd><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd>Settings</dd>
+    </dl>
+  </div>
+</div>
 
 <script>
 const STATUSES = [
@@ -163,7 +272,11 @@ const SHAPES = {
   done: filled('M4.3 7.2l1.8 1.8 3.6-3.9'),
   canceled: filled('M5.1 5.1l3.8 3.8M8.9 5.1l-3.8 3.8'),
 };
-const icon = s => `<svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--${SHAPES[s] ? s : 'todo'})">${SHAPES[s] ?? SHAPES.todo}</svg>`;
+const colorOf = s => SHAPES[s] ? s : 'todo';
+const icon = s => `<svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--${colorOf(s)})">${SHAPES[colorOf(s)]}</svg>`;
+// Not-started statuses keep the indigo accent; the rest tint their row with the status color.
+const NEUTRAL = ['backlog', 'todo', 'canceled'];
+const rowColor = s => NEUTRAL.includes(colorOf(s)) ? '' : ` style="--c:var(--${s})"`;
 const GRIP = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg>';
 const X = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 const CHECK = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -192,14 +305,211 @@ function save() {
 }
 function commit() { save(); render(); }
 
+const THEMES = [
+  { id: 'queue', label: 'Queue', note: 'Indigo, follows macOS', followsSystem: true },
+  { id: 'system', label: 'System', note: 'Light or Dark, follows macOS', followsSystem: true },
+  { id: 'light', label: 'Light', note: 'Paper and sky blue' },
+  { id: 'dark', label: 'Dark', note: 'Charcoal dusk' },
+  { id: 'world', label: 'World', note: 'Cyan skies, lavender clouds' },
+  { id: 'unhinged', label: 'Unhinged', note: 'Someone will leave this on' },
+];
+let settings = loadSettings();
+
+// Same split as tasks: the app injects window.__SETTINGS and saves natively; a browser uses localStorage.
+function loadSettings() {
+  try {
+    const s = window.__SETTINGS ?? JSON.parse(localStorage.getItem('queue-settings') || '{}');
+    return s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+  } catch { return {}; }
+}
+function saveSettings() {
+  const json = JSON.stringify(settings), native = window.webkit?.messageHandlers?.settings;
+  native ? native.postMessage(json) : localStorage.setItem('queue-settings', json);
+}
+
+function applyTheme() {
+  const theme = THEMES.find(t => t.id === settings.theme) ?? THEMES[0];
+  document.documentElement.dataset.theme = theme.id;
+  // The titlebar and traffic lights are AppKit's; the app paints them to match.
+  window.webkit?.messageHandlers?.chrome?.postMessage({
+    background: getComputedStyle(document.body).backgroundColor,
+    appearance: theme.followsSystem ? 'system' : theme.id === 'dark' ? 'dark' : 'light',
+  });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+const MOCK_STATUSES = ['progress', 'review', 'todo'];
+function renderThemes() {
+  $('#themes').innerHTML = THEMES.map(t => `<button class="theme${t.id === document.documentElement.dataset.theme ? ' on' : ''}" data-theme="${t.id}">
+    <span class="mock">${MOCK_STATUSES.map(s => `<i style="--d:var(--${s})"></i>`).join('')}</span>
+    <b>${t.label}</b><small>${t.note}</small>
+    ${t.id === document.documentElement.dataset.theme ? `<span class="check">${CHECK}</span>` : ''}
+  </button>`).join('');
+}
+function openSettings() { closeMenu(); renderThemes(); $('#settings').hidden = false; }
+function closeSettings() { $('#settings').hidden = true; }
+
+// Linear: same-named states match first, then these aliases, then the state's type.
+const LINEAR_NAME_TO_STATUS = { 'in dev': 'progress', 'needs review': 'review', 'needs prod testing': 'review', duplicate: 'canceled' };
+const LINEAR_TYPE_TO_STATUS = { triage: 'backlog', backlog: 'backlog', unstarted: 'todo', started: 'progress', completed: 'done', canceled: 'canceled', duplicate: 'canceled' };
+// Paused and Blocked have no Linear state, so they stay local.
+const STATUS_TO_LINEAR = {
+  backlog: { names: ['Backlog'], type: 'backlog' },
+  todo: { names: ['Todo'], type: 'unstarted' },
+  design: { names: ['In Design'], type: 'started' },
+  progress: { names: ['In Progress', 'In Dev'], type: 'started' },
+  review: { names: ['In Review', 'Needs Review'], type: 'started' },
+  done: { names: ['Done'], type: 'completed' },
+  canceled: { names: ['Canceled'], type: 'canceled' },
+};
+const LINEAR_SYNC_MS = 2 * 60 * 1000;
+const OPEN_LINEAR_TYPES = ['triage', 'backlog', 'unstarted', 'started'];
+const teamStatesById = new Map();
+let isLinearConnected = false;
+
+function statusForLinearState(state) {
+  const name = state.name.toLowerCase();
+  return STATUSES.find(s => s.label.toLowerCase() === name)?.id ?? LINEAR_NAME_TO_STATUS[name] ?? LINEAR_TYPE_TO_STATUS[state.type] ?? 'todo';
+}
+function linearStateForStatus(status, states) {
+  const wanted = STATUS_TO_LINEAR[status];
+  if (!wanted) return null;
+  for (const name of wanted.names) {
+    const match = states.find(s => s.name.toLowerCase() === name.toLowerCase());
+    if (match) return match;
+  }
+  return states.find(s => s.type === wanted.type) ?? null;
+}
+
+async function linearBridge(message) {
+  const bridge = window.webkit?.messageHandlers?.linear;
+  if (!bridge) throw new Error('Linear sync works in the Queue app, not a browser');
+  return bridge.postMessage(message);
+}
+async function linear(query, variables = {}) {
+  const response = await linearBridge({ action: 'graphql', query, variables });
+  if (response.errors?.length) throw new Error(response.errors[0].message);
+  return response.data;
+}
+function showLinearStatus(text, isError = false) {
+  $('#linearStatus').textContent = text;
+  $('#linearStatus').classList.toggle('error', isError);
+}
+function showLinearConnected(isConnected) {
+  isLinearConnected = isConnected;
+  $('#linearConnect').hidden = isConnected;
+  $('#linearActions').hidden = !isConnected;
+}
+const clockTime = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+async function connectLinear() {
+  const key = $('#linearKey').value.trim();
+  if (!key) return;
+  $('#linearKey').value = '';
+  try {
+    await linearBridge({ action: 'setKey', key });
+    const { viewer } = await linear('query { viewer { name } }');
+    showLinearConnected(true);
+    showLinearStatus(`Connected as ${viewer.name}.`);
+  } catch (err) {
+    await linearBridge({ action: 'setKey', key: '' }).catch(() => {});
+    showLinearConnected(false);
+    showLinearStatus(`Couldn't connect: ${err.message}`, true);
+  }
+}
+async function disconnectLinear() {
+  await linearBridge({ action: 'setKey', key: '' }).catch(() => {});
+  showLinearConnected(false);
+  showLinearStatus('Not connected. Imported tasks stay, but stop syncing.');
+}
+
+async function importFromLinear() {
+  $('#importLinear').disabled = true;
+  try {
+    const { viewer } = await linear(`query($types: [String!]) { viewer { assignedIssues(first: 100, orderBy: updatedAt,
+      filter: { state: { type: { in: $types } } }) { nodes { id identifier title url team { id } state { id name type } } } } }`,
+      { types: OPEN_LINEAR_TYPES });
+    const linkedIds = new Set(tasks.filter(t => t.linear).map(t => t.linear.id));
+    const newIssues = viewer.assignedIssues.nodes.filter(issue => !linkedIds.has(issue.id));
+    for (const issue of newIssues) {
+      tasks.push({
+        id: uid(), title: issue.title, status: statusForLinearState(issue.state),
+        linear: { id: issue.id, identifier: issue.identifier, url: issue.url, teamId: issue.team.id, stateId: issue.state.id },
+      });
+    }
+    commit();
+    showLinearStatus(newIssues.length ? `Imported ${newIssues.length} issue${newIssues.length === 1 ? '' : 's'} at ${clockTime()}.` : 'Nothing new to import.');
+  } catch (err) {
+    showLinearStatus(`Import failed: ${err.message}`, true);
+  } finally {
+    $('#importLinear').disabled = false;
+  }
+}
+
+async function teamStates(teamId) {
+  if (!teamStatesById.has(teamId)) {
+    const { team } = await linear('query($id: String!) { team(id: $id) { states { nodes { id name type } } } }', { id: teamId });
+    teamStatesById.set(teamId, team.states.nodes);
+  }
+  return teamStatesById.get(teamId);
+}
+async function pushLinearStatus(t) {
+  if (!isLinearConnected || !STATUS_TO_LINEAR[t.status]) return;
+  try {
+    const state = linearStateForStatus(t.status, await teamStates(t.linear.teamId));
+    if (!state || state.id === t.linear.stateId) return;
+    const { issueUpdate } = await linear('mutation($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success } }',
+      { id: t.linear.id, stateId: state.id });
+    if (!issueUpdate.success) throw new Error('Linear rejected the update');
+    t.linear.stateId = state.id;
+    save();
+    showLinearStatus(`${t.linear.identifier} moved to ${state.name} at ${clockTime()}.`);
+  } catch (err) {
+    showLinearStatus(`Couldn't update ${t.linear.identifier}: ${err.message}`, true);
+  }
+}
+
+// Linear only overrides a task whose issue moved there since the last sync, so local-only statuses survive.
+async function pullLinearStatuses() {
+  const linked = tasks.filter(t => t.linear);
+  if (!isLinearConnected || !linked.length) return;
+  try {
+    const { issues } = await linear('query($ids: [ID!]) { issues(first: 250, filter: { id: { in: $ids } }) { nodes { id state { id name type } } } }',
+      { ids: linked.map(t => t.linear.id) });
+    let hasChanges = false;
+    for (const issue of issues.nodes) {
+      const t = linked.find(task => task.linear.id === issue.id);
+      if (!t || issue.state.id === t.linear.stateId) continue;
+      t.linear.stateId = issue.state.id;
+      applyStatus(t, statusForLinearState(issue.state));
+      hasChanges = true;
+    }
+    if (hasChanges) commit();
+    showLinearStatus(`Synced at ${clockTime()}.`);
+  } catch (err) {
+    showLinearStatus(`Sync failed: ${err.message}`, true);
+  }
+}
+
+async function startLinearSync() {
+  if (!window.webkit?.messageHandlers?.linear) return showLinearStatus('Linear sync works in the Queue app, not a browser.');
+  showLinearConnected(await linearBridge({ action: 'hasKey' }));
+  if (!isLinearConnected) return;
+  showLinearStatus('Connected.');
+  pullLinearStatuses();
+  setInterval(pullLinearStatuses, LINEAR_SYNC_MS);
+  addEventListener('focus', pullLinearStatuses);
+}
+
 const TAGS = ['Now', 'Next'];
 // i = queue position, -1 for done rows.
 function row(t, i) {
   const queued = i >= 0, tag = TAGS[i] ?? '';
-  return `<li data-id="${esc(t.id)}" tabindex="0"${queued ? ' draggable="true"' : ''}>
+  return `<li data-id="${esc(t.id)}" tabindex="0"${queued ? ' draggable="true"' : ''}${rowColor(t.status)}>
     <span class="handle">${queued ? `<span class="num"></span><span class="grip">${GRIP}</span>` : ''}</span>
     <button class="status" tabindex="-1" title="${LABEL[t.status] ?? 'Todo'}">${icon(t.status)}</button>
     <span class="title">${esc(t.title)}</span>
+    ${t.linear ? `<button class="issue" tabindex="-1" title="Open in Linear">${esc(t.linear.identifier)}</button>` : ''}
     ${queued ? `<span class="tag${i === 1 ? ' next' : ''}" data-want="${tag}">${tag}</span>` : ''}
     <button class="del" tabindex="-1" title="Delete">${X}</button>
   </li>`;
@@ -217,7 +527,7 @@ function render() {
   $('#toggleDone').classList.toggle('closed', !showDone);
   $('#summary').innerHTML = STATUSES.filter(s => !CLOSED.includes(s.id)).reverse()
     .map(s => [s, queue.filter(t => t.status === s.id).length]).filter(([, n]) => n)
-    .map(([s, n]) => `<span title="${s.label}">${icon(s.id)}${n}</span>`).join('');
+    .map(([s, n]) => `<span title="${s.label}" style="--c:var(--${s.id})">${icon(s.id)}${n}</span>`).join('');
   decorate();
   if (focused) focusRow(focused);
 }
@@ -252,10 +562,14 @@ function remove(id) { tasks = tasks.filter(t => t.id !== id); commit(); }
 function setStatus(id, status) {
   const t = find(id);
   if (!t || t.status === status) return;
+  applyStatus(t, status);
+  commit();
+  if (t.linear) pushLinearStatus(t);
+}
+function applyStatus(t, status) {
   const crossing = isClosed(t) !== CLOSED.includes(status);
   t.status = status;
   if (crossing) { tasks = tasks.filter(x => x !== t); tasks.push(t); } // re-queued items go to the back
-  commit();
 }
 function reorder(ids) {
   const byId = new Map(tasks.map(t => [t.id, t]));
@@ -278,7 +592,7 @@ function openMenu(id, anchor) {
   const t = find(id), el = document.createElement('div');
   el.className = 'menu';
   el.innerHTML = STATUSES.map((s, i) =>
-    `<button data-status="${s.id}">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${i + 1}</kbd></button>`).join('');
+    `<button data-status="${s.id}" style="--c:var(--${s.id})">${icon(s.id)}<span class="label">${s.label}</span>${s.id === t.status ? `<span class="on">${CHECK}</span>` : ''}<kbd>${i + 1}</kbd></button>`).join('');
   document.body.append(el);
   const r = anchor.getBoundingClientRect();
   const below = r.bottom + 4 + el.offsetHeight <= innerHeight;
@@ -364,6 +678,7 @@ document.addEventListener('click', e => {
   const status = e.target.closest('.status');
   if (status) menu?.id === li.dataset.id ? closeMenu() : openMenu(li.dataset.id, status);
   else if (e.target.closest('.del')) remove(li.dataset.id);
+  else if (e.target.closest('.issue')) window.webkit?.messageHandlers?.open?.postMessage(find(li.dataset.id)?.linear?.url);
 });
 document.addEventListener('mousedown', e => {
   if (menu && !menu.el.contains(e.target) && !e.target.closest('.status')) closeMenu();
@@ -384,7 +699,27 @@ $('#clearDone').addEventListener('click', e => {
   setTimeout(disarm, 3000);
 });
 
+$('#saveLinearKey').addEventListener('click', connectLinear);
+$('#linearKey').addEventListener('keydown', e => { if (e.key === 'Enter') connectLinear(); });
+$('#importLinear').addEventListener('click', importFromLinear);
+$('#disconnectLinear').addEventListener('click', disconnectLinear);
+$('#openSettings').addEventListener('click', openSettings);
+$('#closeSettings').addEventListener('click', closeSettings);
+$('#themes').addEventListener('click', e => {
+  const card = e.target.closest('.theme');
+  if (!card) return;
+  settings.theme = card.dataset.theme;
+  saveSettings();
+  applyTheme();
+  renderThemes();
+});
+
 document.addEventListener('keydown', e => {
+  if (e.metaKey && e.key === ',') { e.preventDefault(); return openSettings(); }
+  if (!$('#settings').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
+    return;
+  }
   if (menu) {
     if (e.key === 'Escape') closeMenu();
     else if (/^[1-9]$/.test(e.key)) { const id = menu.id; closeMenu(); setStatus(id, STATUSES[e.key - 1].id); }
@@ -413,7 +748,9 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 
+applyTheme();
 render();
+startLinearSync();
 </script>
 </body>
 </html>
