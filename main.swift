@@ -2,7 +2,32 @@ import Carbon
 import Cocoa
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler {
+// The Linear API key lives in the Keychain, never in settings.json or the page.
+enum LinearKeychain {
+    private static let item: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword, kSecAttrService: "Queue", kSecAttrAccount: "linear-api-key",
+    ]
+
+    static func read() -> String? {
+        var query = item
+        query[kSecReturnData] = true
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func save(_ key: String?) {
+        SecItemDelete(item as CFDictionary)
+        guard let key, !key.isEmpty else { return }
+        var query = item
+        query[kSecValueData] = Data(key.utf8)
+        let status = SecItemAdd(query as CFDictionary, nil)
+        if status != errSecSuccess { NSLog("Queue: saving Linear key to Keychain failed: \(status)") }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
+    private static let linearApiUrl = URL(string: "https://api.linear.app/graphql")!
     private var window: NSWindow!
     private var web: WKWebView!
     private var statusItem: NSStatusItem!
@@ -22,7 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         config.userContentController.addUserScript(WKUserScript(
             source: "window.__TASKS = \(loadJSON(tasksFile, fallback: "[]")); window.__SETTINGS = \(loadJSON(settingsFile, fallback: "{}"));",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        for handler in ["save", "settings", "chrome"] { config.userContentController.add(self, name: handler) }
+        for handler in ["save", "settings", "chrome", "open"] { config.userContentController.add(self, name: handler) }
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "linear")
 
         web = WKWebView(frame: .zero, configuration: config)
         web.setValue(false, forKey: "drawsBackground")
@@ -133,8 +159,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         case "save": write(message.body, to: tasksFile)
         case "settings": write(message.body, to: settingsFile)
         case "chrome": paintWindowChrome(message.body as? [String: Any] ?? [:])
+        case "open": openLinearLink(message.body as? String)
         default: break
         }
+    }
+
+    // Only Linear links leave the app; anything else the page asks to open is ignored.
+    private func openLinearLink(_ link: String?) {
+        guard let link, let url = URL(string: link), url.scheme == "https", url.host == "linear.app" else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    // The page calls Linear through here: the key stays native and the request isn't subject to CORS.
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let body = message.body as? [String: Any] ?? [:]
+        switch body["action"] as? String {
+        case "hasKey":
+            replyHandler(LinearKeychain.read() != nil, nil)
+        case "setKey":
+            LinearKeychain.save((body["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines))
+            replyHandler(LinearKeychain.read() != nil, nil)
+        case "graphql":
+            sendLinearQuery(body, reply: replyHandler)
+        default:
+            replyHandler(nil, "Unknown Linear action")
+        }
+    }
+
+    private func sendLinearQuery(_ body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
+        guard let key = LinearKeychain.read() else { return reply(nil, "No Linear API key saved") }
+        var request = URLRequest(url: Self.linearApiUrl)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(key, forHTTPHeaderField: "Authorization")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "query": body["query"] as? String ?? "", "variables": body["variables"] as? [String: Any] ?? [:],
+        ])
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+            DispatchQueue.main.async {
+                if let json { reply(json, nil) }
+                else { reply(nil, error?.localizedDescription ?? "Linear sent back an unreadable response") }
+            }
+        }.resume()
     }
 
     private func write(_ body: Any, to file: URL) {

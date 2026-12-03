@@ -158,6 +158,21 @@ footer span{display:flex;align-items:center;gap:4px}
 .shortcuts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center;margin:0;color:var(--muted);font-size:12px}
 .shortcuts dt{display:flex;gap:3px}
 .shortcuts dd{margin:0}
+
+.issue{flex:none;padding:3px 5px;border-radius:5px;font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--faint)}
+.issue:hover{color:var(--accent);background:var(--tint)}
+.linear{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px}
+.linear p{margin:0;color:var(--muted)}
+.linear p.error{color:var(--danger)}
+.linear .row{display:flex;align-items:center;gap:8px}
+.linear input{flex:1;min-width:0;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;outline:0;background:var(--bg);color:var(--text);font:inherit;-webkit-user-select:text;user-select:text}
+.linear input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--tint)}
+.btn{height:30px;padding:0 12px;border-radius:7px;font-weight:500;color:#fff;background:var(--accent)}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.5}
+.link{color:var(--faint);font-size:12px}
+.link:hover{color:var(--danger)}
+.linear small{color:var(--faint);font-size:11px}
 </style>
 </head>
 <body>
@@ -197,6 +212,19 @@ footer span{display:flex;align-items:center;gap:4px}
     <div class="sheet-head"><b>Settings</b><button class="icon-btn" id="closeSettings" title="Close (Esc)"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></div>
     <div class="section-label">Theme</div>
     <div class="themes" id="themes"></div>
+    <div class="section-label">Linear</div>
+    <div class="linear">
+      <p id="linearStatus">Not connected.</p>
+      <div class="row" id="linearConnect">
+        <input id="linearKey" type="password" placeholder="Personal API key (lin_api_…)" autocomplete="off" spellcheck="false">
+        <button class="btn" id="saveLinearKey">Connect</button>
+      </div>
+      <div class="row" id="linearActions" hidden>
+        <button class="btn" id="importLinear">Import my issues</button>
+        <button class="link" id="disconnectLinear">Disconnect</button>
+      </div>
+      <small>Imports open issues assigned to you. Status changes sync both ways: here on change, from Linear every 2 minutes and when Queue opens. Paused and Blocked stay local. Make a personal API key in Linear's settings; Queue keeps it in the macOS Keychain.</small>
+    </div>
     <div class="section-label">Shortcuts</div>
     <dl class="shortcuts">
       <dt><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Q</kbd></dt><dd>Show or hide Queue from any app</dd>
@@ -317,6 +345,158 @@ function renderThemes() {
 function openSettings() { closeMenu(); renderThemes(); $('#settings').hidden = false; }
 function closeSettings() { $('#settings').hidden = true; }
 
+// Linear: same-named states match first, then these aliases, then the state's type.
+const LINEAR_NAME_TO_STATUS = { 'in dev': 'progress', 'needs review': 'review', 'needs prod testing': 'review', duplicate: 'canceled' };
+const LINEAR_TYPE_TO_STATUS = { triage: 'backlog', backlog: 'backlog', unstarted: 'todo', started: 'progress', completed: 'done', canceled: 'canceled', duplicate: 'canceled' };
+// Paused and Blocked have no Linear state, so they stay local.
+const STATUS_TO_LINEAR = {
+  backlog: { names: ['Backlog'], type: 'backlog' },
+  todo: { names: ['Todo'], type: 'unstarted' },
+  design: { names: ['In Design'], type: 'started' },
+  progress: { names: ['In Progress', 'In Dev'], type: 'started' },
+  review: { names: ['In Review', 'Needs Review'], type: 'started' },
+  done: { names: ['Done'], type: 'completed' },
+  canceled: { names: ['Canceled'], type: 'canceled' },
+};
+const LINEAR_SYNC_MS = 2 * 60 * 1000;
+const OPEN_LINEAR_TYPES = ['triage', 'backlog', 'unstarted', 'started'];
+const teamStatesById = new Map();
+let isLinearConnected = false;
+
+function statusForLinearState(state) {
+  const name = state.name.toLowerCase();
+  return STATUSES.find(s => s.label.toLowerCase() === name)?.id ?? LINEAR_NAME_TO_STATUS[name] ?? LINEAR_TYPE_TO_STATUS[state.type] ?? 'todo';
+}
+function linearStateForStatus(status, states) {
+  const wanted = STATUS_TO_LINEAR[status];
+  if (!wanted) return null;
+  for (const name of wanted.names) {
+    const match = states.find(s => s.name.toLowerCase() === name.toLowerCase());
+    if (match) return match;
+  }
+  return states.find(s => s.type === wanted.type) ?? null;
+}
+
+async function linearBridge(message) {
+  const bridge = window.webkit?.messageHandlers?.linear;
+  if (!bridge) throw new Error('Linear sync works in the Queue app, not a browser');
+  return bridge.postMessage(message);
+}
+async function linear(query, variables = {}) {
+  const response = await linearBridge({ action: 'graphql', query, variables });
+  if (response.errors?.length) throw new Error(response.errors[0].message);
+  return response.data;
+}
+function showLinearStatus(text, isError = false) {
+  $('#linearStatus').textContent = text;
+  $('#linearStatus').classList.toggle('error', isError);
+}
+function showLinearConnected(isConnected) {
+  isLinearConnected = isConnected;
+  $('#linearConnect').hidden = isConnected;
+  $('#linearActions').hidden = !isConnected;
+}
+const clockTime = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+async function connectLinear() {
+  const key = $('#linearKey').value.trim();
+  if (!key) return;
+  $('#linearKey').value = '';
+  try {
+    await linearBridge({ action: 'setKey', key });
+    const { viewer } = await linear('query { viewer { name } }');
+    showLinearConnected(true);
+    showLinearStatus(`Connected as ${viewer.name}.`);
+  } catch (err) {
+    await linearBridge({ action: 'setKey', key: '' }).catch(() => {});
+    showLinearConnected(false);
+    showLinearStatus(`Couldn't connect: ${err.message}`, true);
+  }
+}
+async function disconnectLinear() {
+  await linearBridge({ action: 'setKey', key: '' }).catch(() => {});
+  showLinearConnected(false);
+  showLinearStatus('Not connected. Imported tasks stay, but stop syncing.');
+}
+
+async function importFromLinear() {
+  $('#importLinear').disabled = true;
+  try {
+    const { viewer } = await linear(`query($types: [String!]) { viewer { assignedIssues(first: 100, orderBy: updatedAt,
+      filter: { state: { type: { in: $types } } }) { nodes { id identifier title url team { id } state { id name type } } } } }`,
+      { types: OPEN_LINEAR_TYPES });
+    const linkedIds = new Set(tasks.filter(t => t.linear).map(t => t.linear.id));
+    const newIssues = viewer.assignedIssues.nodes.filter(issue => !linkedIds.has(issue.id));
+    for (const issue of newIssues) {
+      tasks.push({
+        id: uid(), title: issue.title, status: statusForLinearState(issue.state),
+        linear: { id: issue.id, identifier: issue.identifier, url: issue.url, teamId: issue.team.id, stateId: issue.state.id },
+      });
+    }
+    commit();
+    showLinearStatus(newIssues.length ? `Imported ${newIssues.length} issue${newIssues.length === 1 ? '' : 's'} at ${clockTime()}.` : 'Nothing new to import.');
+  } catch (err) {
+    showLinearStatus(`Import failed: ${err.message}`, true);
+  } finally {
+    $('#importLinear').disabled = false;
+  }
+}
+
+async function teamStates(teamId) {
+  if (!teamStatesById.has(teamId)) {
+    const { team } = await linear('query($id: String!) { team(id: $id) { states { nodes { id name type } } } }', { id: teamId });
+    teamStatesById.set(teamId, team.states.nodes);
+  }
+  return teamStatesById.get(teamId);
+}
+async function pushLinearStatus(t) {
+  if (!isLinearConnected || !STATUS_TO_LINEAR[t.status]) return;
+  try {
+    const state = linearStateForStatus(t.status, await teamStates(t.linear.teamId));
+    if (!state || state.id === t.linear.stateId) return;
+    const { issueUpdate } = await linear('mutation($id: String!, $stateId: String!) { issueUpdate(id: $id, input: { stateId: $stateId }) { success } }',
+      { id: t.linear.id, stateId: state.id });
+    if (!issueUpdate.success) throw new Error('Linear rejected the update');
+    t.linear.stateId = state.id;
+    save();
+    showLinearStatus(`${t.linear.identifier} moved to ${state.name} at ${clockTime()}.`);
+  } catch (err) {
+    showLinearStatus(`Couldn't update ${t.linear.identifier}: ${err.message}`, true);
+  }
+}
+
+// Linear only overrides a task whose issue moved there since the last sync, so local-only statuses survive.
+async function pullLinearStatuses() {
+  const linked = tasks.filter(t => t.linear);
+  if (!isLinearConnected || !linked.length) return;
+  try {
+    const { issues } = await linear('query($ids: [ID!]) { issues(first: 250, filter: { id: { in: $ids } }) { nodes { id state { id name type } } } }',
+      { ids: linked.map(t => t.linear.id) });
+    let hasChanges = false;
+    for (const issue of issues.nodes) {
+      const t = linked.find(task => task.linear.id === issue.id);
+      if (!t || issue.state.id === t.linear.stateId) continue;
+      t.linear.stateId = issue.state.id;
+      applyStatus(t, statusForLinearState(issue.state));
+      hasChanges = true;
+    }
+    if (hasChanges) commit();
+    showLinearStatus(`Synced at ${clockTime()}.`);
+  } catch (err) {
+    showLinearStatus(`Sync failed: ${err.message}`, true);
+  }
+}
+
+async function startLinearSync() {
+  if (!window.webkit?.messageHandlers?.linear) return showLinearStatus('Linear sync works in the Queue app, not a browser.');
+  showLinearConnected(await linearBridge({ action: 'hasKey' }));
+  if (!isLinearConnected) return;
+  showLinearStatus('Connected.');
+  pullLinearStatuses();
+  setInterval(pullLinearStatuses, LINEAR_SYNC_MS);
+  addEventListener('focus', pullLinearStatuses);
+}
+
 const TAGS = ['Now', 'Next'];
 // i = queue position, -1 for done rows.
 function row(t, i) {
@@ -325,6 +505,7 @@ function row(t, i) {
     <span class="handle">${queued ? `<span class="num"></span><span class="grip">${GRIP}</span>` : ''}</span>
     <button class="status" tabindex="-1" title="${LABEL[t.status] ?? 'Todo'}">${icon(t.status)}</button>
     <span class="title">${esc(t.title)}</span>
+    ${t.linear ? `<button class="issue" tabindex="-1" title="Open in Linear">${esc(t.linear.identifier)}</button>` : ''}
     ${queued ? `<span class="tag${i === 1 ? ' next' : ''}" data-want="${tag}">${tag}</span>` : ''}
     <button class="del" tabindex="-1" title="Delete">${X}</button>
   </li>`;
@@ -377,10 +558,14 @@ function remove(id) { tasks = tasks.filter(t => t.id !== id); commit(); }
 function setStatus(id, status) {
   const t = find(id);
   if (!t || t.status === status) return;
+  applyStatus(t, status);
+  commit();
+  if (t.linear) pushLinearStatus(t);
+}
+function applyStatus(t, status) {
   const crossing = isClosed(t) !== CLOSED.includes(status);
   t.status = status;
   if (crossing) { tasks = tasks.filter(x => x !== t); tasks.push(t); } // re-queued items go to the back
-  commit();
 }
 function reorder(ids) {
   const byId = new Map(tasks.map(t => [t.id, t]));
@@ -489,6 +674,7 @@ document.addEventListener('click', e => {
   const status = e.target.closest('.status');
   if (status) menu?.id === li.dataset.id ? closeMenu() : openMenu(li.dataset.id, status);
   else if (e.target.closest('.del')) remove(li.dataset.id);
+  else if (e.target.closest('.issue')) window.webkit?.messageHandlers?.open?.postMessage(find(li.dataset.id)?.linear?.url);
 });
 document.addEventListener('mousedown', e => {
   if (menu && !menu.el.contains(e.target) && !e.target.closest('.status')) closeMenu();
@@ -509,6 +695,10 @@ $('#clearDone').addEventListener('click', e => {
   setTimeout(disarm, 3000);
 });
 
+$('#saveLinearKey').addEventListener('click', connectLinear);
+$('#linearKey').addEventListener('keydown', e => { if (e.key === 'Enter') connectLinear(); });
+$('#importLinear').addEventListener('click', importFromLinear);
+$('#disconnectLinear').addEventListener('click', disconnectLinear);
 $('#openSettings').addEventListener('click', openSettings);
 $('#closeSettings').addEventListener('click', closeSettings);
 $('#themes').addEventListener('click', e => {
@@ -556,6 +746,7 @@ document.addEventListener('keydown', e => {
 
 applyTheme();
 render();
+startLinearSync();
 </script>
 </body>
 </html>
